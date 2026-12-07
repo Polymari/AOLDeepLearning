@@ -185,6 +185,18 @@ class ValCalibRecord(BaseModel):
     variant_prob: float = Field(ge=0.0, le=1.0)
 
 
+def _none_to_nan(value: Any) -> Any:
+    """Convert JSON `null` (`None`) on float/CI fields cleanly back to `float('nan')`."""
+    return float("nan") if value is None else value
+
+
+def _none_list_to_nan(value: Any) -> Any:
+    """Convert `[null, null]` JSON CI arrays cleanly back to `[nan, nan]`."""
+    if isinstance(value, list):
+        return [float("nan") if v is None else v for v in value]
+    return value
+
+
 class StratumMetricRecord(BaseModel):
     """Subgroup sensitivity/false-positive estimates with dual 95% confidence intervals."""
 
@@ -199,6 +211,18 @@ class StratumMetricRecord(BaseModel):
     fpr_clopper_ci: list[float]
     fpr_boot_ci: list[float]
     calibrated_threshold: float | None = None
+
+    @field_validator("tpr", "fpr", mode="before")
+    @classmethod
+    def _coerce_float_nan(cls, value: Any) -> Any:
+        return _none_to_nan(value)
+
+    @field_validator(
+        "tpr_clopper_ci", "tpr_boot_ci", "fpr_clopper_ci", "fpr_boot_ci", mode="before"
+    )
+    @classmethod
+    def _coerce_ci_nans(cls, value: Any) -> Any:
+        return _none_list_to_nan(value)
 
 
 class TrackAPolicyScorecard(BaseModel):
@@ -216,6 +240,18 @@ class TrackAPolicyScorecard(BaseModel):
     delta_fpr_boot_ci: list[float]
     equalized_odds_gap: float
     equalized_odds_gap_boot_ci: list[float]
+
+    @field_validator("eod", "delta_fpr", "equalized_odds_gap", mode="before")
+    @classmethod
+    def _coerce_gap_nan(cls, value: Any) -> Any:
+        return _none_to_nan(value)
+
+    @field_validator(
+        "eod_boot_ci", "delta_fpr_boot_ci", "equalized_odds_gap_boot_ci", mode="before"
+    )
+    @classmethod
+    def _coerce_gap_ci_nans(cls, value: Any) -> Any:
+        return _none_list_to_nan(value)
 
 
 class TrackBScorecard(BaseModel):

@@ -1,0 +1,148 @@
+{
+  "threshold_profiles": {
+    "track_a_baseline": {
+      "base_model_id": "track_a_baseline",
+      "calibration_method": "joint_grid_search",
+      "calibration_split": "val_calib",
+      "thresholds_by_stratum": {
+        "I-II": 0.5,
+        "III-IV": 0.5,
+        "V-VI": 0.45
+      },
+      "global_threshold": 0.5
+    },
+    "track_a_augmented": {
+      "base_model_id": "track_a_augmented",
+      "calibration_method": "joint_grid_search",
+      "calibration_split": "val_calib",
+      "thresholds_by_stratum": {
+        "I-II": 0.5,
+        "III-IV": 0.5,
+        "V-VI": 0.45
+      },
+      "global_threshold": 0.5
+    }
+  },
+  "track_a_metrics": {
+    "track_a_augmented:per_fst:cleanpatrick_test": {
+      "model_id": "track_a_augmented",
+      "policy": "per_fst",
+      "dataset_subset": "cleanpatrick_test",
+      "strata": {
+        "I-II": {
+          "n": 10,
+          "n_pos": 5,
+          "tpr": 0.8,
+          "tpr_clopper_ci": [
+            0.4,
+            0.98
+          ],
+          "tpr_boot_ci": [
+            0.5,
+            0.95
+          ],
+          "fpr": 0.1,
+          "fpr_clopper_ci": [
+            0.01,
+            0.45
+          ],
+          "fpr_boot_ci": [
+            0.02,
+            0.35
+          ],
+          "calibrated_threshold": 0.5
+        },
+        "III-IV": {
+          "n": 10,
+          "n_pos": 5,
+          "tpr": 0.8,
+          "tpr_clopper_ci": [
+            0.4,
+            0.98
+          ],
+          "tpr_boot_ci": [
+            0.5,
+            0.95
+          ],
+          "fpr": 0.1,
+          "fpr_clopper_ci": [
+            0.01,
+            0.45
+          ],
+          "fpr_boot_ci": [
+            0.02,
+            0.35
+          ],
+          "calibrated_threshold": 0.5
+        },
+        "V-VI": {
+          "n": 10,
+          "n_pos": 5,
+          "tpr": 0.8,
+          "tpr_clopper_ci": [
+            0.4,
+            0.98
+          ],
+          "tpr_boot_ci": [
+            0.5,
+            0.95
+          ],
+          "fpr": 0.1,
+          "fpr_clopper_ci": [
+            0.01,
+            0.45
+          ],
+          "fpr_boot_ci": [
+            0.02,
+            0.35
+          ],
+          "calibrated_threshold": 0.5
+        }
+      },
+      "eod": 0.05,
+      "eod_boot_ci": [
+        0.0,
+        0.15
+      ],
+      "delta_fpr": 0.04,
+      "delta_fpr_boot_ci": [
+        0.0,
+        0.12
+      ],
+      "equalized_odds_gap": 0.05,
+      "equalized_odds_gap_boot_ci": [
+        0.0,
+        0.15
+      ]
+    }
+  },
+  "ack_sensitivity": {
+    "track_a_augmented:per_fst": 0.25
+  },
+  "pad_qualitative_fst_v_vi": [
+    {
+      "sample_id": "pad_v",
+      "diagnostic_raw": "MEL",
+      "fst_raw": "5",
+      "biopsed": true,
+      "y_true": 1,
+      "baseline_prob": 0.72,
+      "variant_prob": 0.81
+    }
+  ],
+  "track_b_metrics": {
+    "track_b_debiased": {
+      "cf_mode": "inpaint_fallback",
+      "clean_acc": 0.9,
+      "synthetic_ruler_acc": 0.88,
+      "delta_acc_pair": 0.02,
+      "delta_fpr_ruler": 0.03,
+      "real_ruler_tpr_gap": 0.02,
+      "real_ruler_fpr_gap": 0.04,
+      "ood_distractor_acc_drop": 0.01,
+      "cf_flip_rate": 0.1,
+      "cf_l1": 0.04,
+      "cf_lpips": 0.06
+    }
+  }
+}

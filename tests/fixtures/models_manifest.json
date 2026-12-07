@@ -1,0 +1,48 @@
+{
+  "models": {
+    "track_a_baseline": {
+      "model_id": "track_a_baseline",
+      "modality": "clinical_photo",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_a_baseline.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "placeholder",
+      "requires_live_cpu_inference": false,
+      "augment_mode": null
+    },
+    "track_a_augmented": {
+      "model_id": "track_a_augmented",
+      "modality": "clinical_photo",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_a_augmented.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "placeholder",
+      "requires_live_cpu_inference": false,
+      "augment_mode": "reweight_only"
+    },
+    "track_b_baseline": {
+      "model_id": "track_b_baseline",
+      "modality": "dermoscopic",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_b_baseline.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "placeholder",
+      "requires_live_cpu_inference": true,
+      "augment_mode": null
+    },
+    "track_b_debiased": {
+      "model_id": "track_b_debiased",
+      "modality": "dermoscopic",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_b_debiased.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "placeholder",
+      "requires_live_cpu_inference": true,
+      "augment_mode": null
+    }
+  }
+}
