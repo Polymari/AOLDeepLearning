@@ -1,0 +1,26 @@
+{
+  "models": {
+    "track_a_baseline": {
+      "model_id": "track_a_baseline",
+      "modality": "clinical_photo",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_a_baseline.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "26b3844e1cdc78adee48df64e7c1bc674891bca4212949fed6756943809f527d",
+      "requires_live_cpu_inference": false,
+      "augment_mode": null
+    },
+    "track_a_augmented": {
+      "model_id": "track_a_augmented",
+      "modality": "clinical_photo",
+      "backbone": "convnext_tiny",
+      "image_size": 224,
+      "checkpoint_relpath": "checkpoints/track_a_augmented.safetensors",
+      "hf_repo_id": "xdxdxd82/derm-fairness-auditor-weights",
+      "sha256": "90be403adb157440951bb4483349c37f9bf488a0b8e63e421ebf1d57cb239db9",
+      "requires_live_cpu_inference": false,
+      "augment_mode": "reweight_only"
+    }
+  }
+}

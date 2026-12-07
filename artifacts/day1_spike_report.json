@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-07T16:29:35.330249+00:00",
+  "created_at": "2026-12-07T17:20:27.853378+00:00",
   "track_a": {
     "track_a_enabled": true,
     "backup_mirror_attempted": false,
@@ -34,32 +34,13 @@
   },
   "dermdiff": {
     "dermdiff_feasible": false,
-    "reason": "Skipped DermDiff GPU micro-benchmark (--skip-dermdiff-bench).",
+    "vram_gb": 14.56,
+    "reason": "GPU VRAM 14.6 GB < 24 GB requirement for SD v1-4 512px.",
     "recommended_augment_mode": "reweight_only"
   },
   "track_b_isic": {
-    "status": "ok",
-    "total_rows": 9688,
-    "ruler_label_source": "opencv_heuristic",
-    "detected_ruler_count": 104,
-    "fastdime_split_ids_present": false
+    "status": "error",
+    "error": "Missing ISIC 2018 ground-truth CSV: data/raw/isic_2018/ISIC2018_Task3_Training_GroundTruth.csv"
   },
-  "track_b_cf_mode": "inpaint_fallback",
-  "track_b_fastdime_check": {
-    "python_version": "3.12",
-    "cf_input_rows": 250,
-    "staging_counts": {
-      "shortcuts": 65,
-      "non-shortcuts": 185,
-      "missing_files": 0
-    },
-    "repo_present": false,
-    "guided_diffusion_installed": false,
-    "weights_ready": false,
-    "weights_message": "Pretrained FastDiME_Med weights not cached locally.",
-    "split_disjoint": true,
-    "overlap_sample_ids": [],
-    "config_override_path": null,
-    "selected_cf_mode": "inpaint_fallback"
-  }
+  "track_b_cf_mode": "fastdime_med"
 }

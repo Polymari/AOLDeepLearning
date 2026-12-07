@@ -1,0 +1,19 @@
+{
+  "created_at": "2026-12-07T17:40:26.757893+00:00",
+  "status": "ok",
+  "effective_augment_mode": "reweight_only",
+  "models": {
+    "track_a_baseline": {
+      "checkpoint_path": "artifacts/checkpoints/track_a_baseline.safetensors",
+      "sha256": "26b3844e1cdc78adee48df64e7c1bc674891bca4212949fed6756943809f527d",
+      "best_val_score": 0.909402,
+      "augment_mode": null
+    },
+    "track_a_augmented": {
+      "checkpoint_path": "artifacts/checkpoints/track_a_augmented.safetensors",
+      "sha256": "90be403adb157440951bb4483349c37f9bf488a0b8e63e421ebf1d57cb239db9",
+      "best_val_score": 0.911111,
+      "augment_mode": "reweight_only"
+    }
+  }
+}

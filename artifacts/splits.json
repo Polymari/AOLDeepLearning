@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-07T16:29:56.975404+00:00",
+  "created_at": "2026-12-07T17:20:33.814535+00:00",
   "seed": 42,
   "track_a_enabled": true,
   "track_b_cf_mode": "fastdime_med",
@@ -13,8 +13,8 @@
     "ack": 730
   },
   "isic_counts": {
-    "debias_train": 9438,
-    "audit_test": 250
+    "debias_train": 0,
+    "audit_test": 0
   },
   "zero_overlap_verified": true
 }
