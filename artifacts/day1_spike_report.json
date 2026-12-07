@@ -1,0 +1,65 @@
+{
+  "created_at": "2026-12-07T16:29:35.330249+00:00",
+  "track_a": {
+    "track_a_enabled": true,
+    "backup_mirror_attempted": false,
+    "needs_60_20_20_reallocation": true,
+    "status": "ok",
+    "total_deduped_rows": 2796,
+    "decoded_images": 2796,
+    "decode_rate": 1.0,
+    "fst_counts": {
+      "I-II": {
+        "total": 1555,
+        "n_pos": 844
+      },
+      "III-IV": {
+        "total": 998,
+        "n_pos": 523
+      },
+      "V-VI": {
+        "total": 243,
+        "n_pos": 128
+      }
+    },
+    "fst_v_vi_n_pos": 128
+  },
+  "pad_ufes_20": {
+    "status": "ok",
+    "primary_rows": 1568,
+    "ack_rows": 730,
+    "missing_fst_rows": 357,
+    "fst_v_vi_rows": 8,
+    "biopsy_proven_rows": 1164
+  },
+  "dermdiff": {
+    "dermdiff_feasible": false,
+    "reason": "Skipped DermDiff GPU micro-benchmark (--skip-dermdiff-bench).",
+    "recommended_augment_mode": "reweight_only"
+  },
+  "track_b_isic": {
+    "status": "ok",
+    "total_rows": 9688,
+    "ruler_label_source": "opencv_heuristic",
+    "detected_ruler_count": 104,
+    "fastdime_split_ids_present": false
+  },
+  "track_b_cf_mode": "inpaint_fallback",
+  "track_b_fastdime_check": {
+    "python_version": "3.12",
+    "cf_input_rows": 250,
+    "staging_counts": {
+      "shortcuts": 65,
+      "non-shortcuts": 185,
+      "missing_files": 0
+    },
+    "repo_present": false,
+    "guided_diffusion_installed": false,
+    "weights_ready": false,
+    "weights_message": "Pretrained FastDiME_Med weights not cached locally.",
+    "split_disjoint": true,
+    "overlap_sample_ids": [],
+    "config_override_path": null,
+    "selected_cf_mode": "inpaint_fallback"
+  }
+}

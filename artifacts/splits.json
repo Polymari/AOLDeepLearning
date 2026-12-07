@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-12-07T16:29:56.975404+00:00",
+  "seed": 42,
+  "track_a_enabled": true,
+  "track_b_cf_mode": "fastdime_med",
+  "cleanpatrick_counts": {
+    "train": 1677,
+    "val_calib": 559,
+    "test": 560
+  },
+  "pad_ufes_counts": {
+    "external_ood": 1568,
+    "ack": 730
+  },
+  "isic_counts": {
+    "debias_train": 9438,
+    "audit_test": 250
+  },
+  "zero_overlap_verified": true
+}
