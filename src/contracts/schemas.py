@@ -1,9 +1,21 @@
 """Frozen Pydantic v2 data contracts shared between offline pipelines and the UI."""
 
+import math
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _nan_to_none(value: Any) -> Any:
+    """Convert Pandas/PyArrow NaN or NAType scalars cleanly into `None`."""
+    if value is None:
+        return None
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if type(value).__name__ in {"NAType", "NaTType"}:
+        return None
+    return value
 
 
 class Modality(str, Enum):
@@ -64,6 +76,11 @@ class SplitRecord(BaseModel):
     biopsed: bool | None = None
     has_ruler_shortcut: bool | None = None
     image_relpath: str
+
+    @field_validator("y_true", "fst_raw", "biopsed", "has_ruler_shortcut", mode="before")
+    @classmethod
+    def _coerce_nulls(cls, value: Any) -> Any:
+        return _nan_to_none(value)
 
 
 class SplitManifest(BaseModel):
@@ -140,6 +157,19 @@ class AuditSampleRecord(BaseModel):
     variant_gradcam_relpath: str
     fastdime_cf_relpath: str | None = None
     fastdime_diff_relpath: str | None = None
+
+    @field_validator(
+        "y_true",
+        "fst_raw",
+        "biopsed",
+        "has_ruler_shortcut",
+        "fastdime_cf_relpath",
+        "fastdime_diff_relpath",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_nulls(cls, value: Any) -> Any:
+        return _nan_to_none(value)
 
 
 class ValCalibRecord(BaseModel):
