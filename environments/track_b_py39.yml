@@ -1,0 +1,30 @@
+# Isolated Python 3.9 environment strictly for FastDiME_Med counterfactual workers
+# (offline_ml/track_b/day1_fastdime_check.py and precompute_counterfactuals.py).
+# Reads ./artifacts/isic_cf_input.csv via stdlib csv without importing src/ or pydantic.
+name: track_b_fastdime
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.9
+  - pytorch=1.13.1
+  - torchvision=0.14.1
+  - pytorch-cuda=11.7
+  - numpy<2
+  - pillow
+  - scipy
+  - tqdm
+  - openmpi
+  - conda-forge::mpi4py
+  - pandas
+  - lpips
+  - gdown
+  - blobfile
+  - pyyaml
+  - pip
+  - pip:
+      - git+https://github.com/openai/guided-diffusion.git
+# After activating this env, clone nina-weng/FastDiME_Med into external/FastDiME_Med
+# and export PYTHONPATH="$(pwd)/external/FastDiME_Med:${PYTHONPATH}"

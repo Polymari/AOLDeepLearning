@@ -1,0 +1,26 @@
+# Third-Party Datasets, Models, and License Notices
+
+This repository enforces strict license attribution and modality separation. Raw datasets, third-party model repositories (`external/`), and trained checkpoints are excluded from git commits and must comply with their upstream licenses.
+
+## Datasets
+
+1. **CleanPatrick & Fitzpatrick17k Annotations**
+   * Source: `Digital-Dermatology/CleanPatrick` (Hugging Face config `"Combined Annotations"`, `split="test"`) joined on `md5hash` with `Fitzpatrick17k` (`mattgroh/fitzpatrick17k`).
+   * License: `CC BY-NC-SA 3.0` (README) / Hugging Face `cc-by-nc-4.0` tag. Track A derivative outputs and checkpoints trained on `CleanPatrick` carry share-alike non-commercial terms (`CC BY-NC-SA 3.0`).
+
+2. **PAD-UFES-20**
+   * Citation: Pacheco, A. G. C., et al. (2020). *PAD-UFES-20: A skin lesion dataset composed of patient data and clinical images collected from smartphones.* Data in Brief / Mendeley DOI `10.17632/zr7vgbcyr2.1`.
+   * License: `CC BY 4.0`.
+
+3. **ISIC 2018 Task 3 (HAM10000)**
+   * Citation: Codella, N., et al. (2019). *Skin Lesion Analysis Toward Melanoma Detection 2018.* ISIC Challenge Archive.
+   * License: `CC BY-NC`.
+
+## Generative Models & Methods
+
+4. **Stable Diffusion v1-4 (`CompVis/stable-diffusion-v1-4`, via `diffusers`) & DermDiff Reference**
+   * Citation: Munia, N., & Imran, A.-A.-Z. (2025). *DermDiff: Generative Diffusion Model for Mitigating Racial Biases in Dermatology Diagnosis.* arXiv:2503.17536.
+   * License (when conditional generative synthesis is active): `CreativeML Open RAIL-M` (CompVis / Runway / Stability AI).
+
+5. **FastDiME_Med**
+   * Citation: Weng, N., Pegios, P., Petersen, E., Feragen, A., & Bigdeli, S. (2024). *Fast Diffusion-Based Counterfactuals for Shortcut Removal and Generation.* ECCV 2024 (arXiv:2312.14223, `github.com/nina-weng/FastDiME_Med`).

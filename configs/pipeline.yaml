@@ -1,0 +1,32 @@
+seed: 42
+image_size: 224
+backbone: "convnext_tiny"
+num_classes: 2
+
+raw_fitzpatrick_dir: "data/raw/fitzpatrick17k"
+fitzpatrick_backup_mirror: "https://github.com/mattgroh/fitzpatrick17k"
+raw_pad_dir: "data/raw/pad_ufes_20"
+raw_isic_dir: "data/raw/isic_2018"
+
+hf_repo_id: "xdxdxd82/derm-fairness-auditor-weights"
+
+augment_mode: "dermdiff"
+track_b_cf_mode: "fastdime_med"
+
+dermdiff_max_gpu_hours: 6.0
+dermdiff_max_train_steps: 3000
+dermdiff_max_synthetic_samples: 2000
+dermdiff_max_kid: 0.05
+dermdiff_max_fid: 50.0
+
+train_epochs: 15
+train_batch_size: 32
+train_lr: 1.0e-4
+train_weight_decay: 1.0e-2
+reweight_max_cap: 5.0
+gallery_showcase_cap: 250
+
+fastdime_tau: 160
+fastdime_tau_w: 80
+fastdime_model_var: "FastDiME-2+"
+track_b_audit_count: 250
