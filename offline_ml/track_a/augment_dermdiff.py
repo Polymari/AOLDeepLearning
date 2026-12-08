@@ -122,6 +122,7 @@ def run_dermdiff_or_reweight(
     )
 
     if not splits.track_a_enabled:
+        print("[DermDiff] Track A disabled -> reweight_only.", flush=True)
         report = {
             "created_at": datetime.now(timezone.utc).isoformat(),
             "effective_augment_mode": "reweight_only",
@@ -137,6 +138,10 @@ def run_dermdiff_or_reweight(
     day1_feasible = bool(spike.get("dermdiff", {}).get("dermdiff_feasible", False))
 
     if cfg.get("augment_mode") != "dermdiff" or not day1_feasible:
+        print(
+            "[DermDiff] Day-1 gate reported infeasible -> using balanced reweight_only fallback.",
+            flush=True,
+        )
         report = {
             "created_at": datetime.now(timezone.utc).isoformat(),
             "effective_augment_mode": "reweight_only",
@@ -154,6 +159,7 @@ def run_dermdiff_or_reweight(
     cp_train = records_df.loc[
         (records_df["dataset_id"] == "cleanpatrick") & (records_df["split"] == "train")
     ].copy()
+    print(f"[DermDiff] Exporting {len(cp_train)} CleanPatrick train images at 512px...", flush=True)
     dataset_dir = out_dir / "cache" / "dermdiff_dataset"
     _export_imagefolder(cp_train, dataset_dir)
 
@@ -165,6 +171,10 @@ def run_dermdiff_or_reweight(
     use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     mixed_prec = "bf16" if use_bf16 else "fp16"
     dtype = torch.bfloat16 if use_bf16 else torch.float16
+    print(
+        f"[DermDiff] Launching accelerate SD v1-4 fine-tuning ({mixed_prec}, steps={max_steps})...",
+        flush=True,
+    )
 
     cmd = [
         "accelerate",
@@ -184,7 +194,15 @@ def run_dermdiff_or_reweight(
         "--lr_scheduler=constant",
         f"--output_dir={sd_model_dir}",
     ]
-    subprocess.run(cmd, check=True, timeout=int(max_hours * 3600))
+    proc = subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        print(f"  [SD-Train] {line.rstrip()}", flush=True)
+    ret = proc.wait(timeout=int(max_hours * 3600))
+    if ret != 0:
+        raise subprocess.CalledProcessError(ret, cmd)
 
     elapsed_hours = (time.perf_counter() - start_ts) / 3600.0
     if elapsed_hours > max_hours:
@@ -217,6 +235,7 @@ def run_dermdiff_or_reweight(
         (1, "melanoma", "a clinical skin lesion photo of melanoma on Fitzpatrick skin type V-VI"),
         (0, "nevus", "a clinical skin lesion photo of nevus on Fitzpatrick skin type V-VI"),
     ]
+    print(f"[DermDiff] Sampling {max_samples} synthetic FST V-VI images ({dtype})...", flush=True)
     for idx in range(max_samples):
         y_val, dx_raw, prompt = prompts[idx % 2]
         out_img = pipe(
@@ -239,14 +258,23 @@ def run_dermdiff_or_reweight(
                 "image_relpath": str(out_path),
             }
         )
+        if (idx + 1) % 100 == 0 or (idx + 1) == max_samples:
+            elapsed_m = (time.perf_counter() - start_ts) / 60.0
+            print(f"  [DermDiff] Sampled {idx + 1}/{max_samples} ({elapsed_m:.1f}m)", flush=True)
 
     real_paths = [Path(p) for p in cp_train["image_relpath"].tolist() if Path(p).is_file()]
+    print(f"[DermDiff] Evaluating KID & FID vs {len(real_paths)} real train images...", flush=True)
     kid_score, fid_score = _compute_kid_and_fid(real_paths, syn_paths, device=device)
 
     kid_gate = float(cfg["dermdiff_max_kid"])
     fid_gate = float(cfg["dermdiff_max_fid"])
     passed_quality = (kid_score <= kid_gate) and (fid_score <= fid_gate)
     effective_mode = "dermdiff" if passed_quality else "reweight_only"
+    print(
+        f"[DermDiff] KID={kid_score:.4f} (gate<={kid_gate}), "
+        f"FID={fid_score:.2f} (gate<={fid_gate}) -> {effective_mode}",
+        flush=True,
+    )
 
     syn_df = pd.DataFrame(syn_rows) if syn_rows else empty_manifest
     syn_df.to_parquet(manifest_path, index=False)

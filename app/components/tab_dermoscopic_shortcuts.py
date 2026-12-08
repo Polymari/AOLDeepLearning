@@ -17,6 +17,16 @@ from src.contracts.schemas import EvaluationScorecard, Modality, ModelBundleMani
 
 ALLOWED_POSITIONS = ("bottom_right", "bottom_left", "top_right", "top_left")
 ALLOWED_SCALES = (0.20, 0.35, 0.50, 0.65)
+MODEL_LABELS = {
+    "track_b_baseline": "Standard ISIC Model (Prone to Ruler Shortcuts)",
+    "track_b_debiased": "Shortcut-Debiased ISIC Model (Trained with Random Rulers)",
+}
+POS_LABELS = {
+    "bottom_right": "Bottom Right",
+    "bottom_left": "Bottom Left",
+    "top_right": "Top Right",
+    "top_left": "Top Left",
+}
 
 
 @st.cache_data(show_spinner=False)
@@ -64,29 +74,47 @@ def render_dermoscopic_shortcuts_tab(
     gallery_df: pd.DataFrame,
 ) -> None:
     """Render Tab 2 (`ISIC 2018` counterfactuals, scorecards, and discrete synthetic ruler)."""
-    st.subheader("Dermoscopic Shortcut Audit — Track B")
+    st.subheader("Dermoscopic Surgical-Ruler Shortcut Audit (Track B)")
+    st.markdown(
+        "In clinical dermoscopy (`ISIC 2018`), doctors often place a millimeter ruler or ink "
+        "marker next to suspicious lesions. A classifier can mistakenly learn **'ruler = cancer'** "
+        "instead of analyzing the lesion itself. This tab tests what happens when that ruler is "
+        "erased (**Counterfactual Edit**) or added synthetically (**Live Probe**)."
+    )
+
     if scorecard.track_b_metrics is None:
         st.warning(
             "Track B dermoscopic artifacts are pending (`--mode track_a_only`). "
-            "Run Phase 4 offline Track B workers and `merge_artifacts.py --mode full` to enable."
+            "Run Phase 4 offline Track B workers and `merge_artifacts.py --mode full` to enable "
+            "counterfactual comparisons and the live synthetic ruler stress test."
         )
         return
 
-    st.caption(f"Active Counterfactual Engine Mode: `{splits.track_b_cf_mode.value}`")
+    engine_desc = (
+        "FastDiME_Med Masked Diffusion Counterfactuals"
+        if splits.track_b_cf_mode.value == "fastdime_med"
+        else "OpenCV Telea Ruler-Inpainting Fallback"
+    )
+    st.info(f"**Counterfactual Generator Used:** {engine_desc} (`{splits.track_b_cf_mode.value}`)")
+
+    st.markdown("### Held-Out Shortcut Reliance Scorecard (`ISIC 2018`, n=250 audit set)")
+    st.caption(
+        "Smaller accuracy/FPR drops when adding a synthetic ruler—and fewer prediction flips "
+        "when erasing a real ruler—mean the model reads the lesion rather than artifacts."
+    )
     score_rows = [
         {
-            "Model": mid,
-            "CF Mode": card.cf_mode.value,
+            "Model": MODEL_LABELS.get(mid, mid),
             "Clean Acc": round(card.clean_acc, 3),
-            "Synthetic Ruler Acc": round(card.synthetic_ruler_acc, 3),
-            "delta_Acc (pair)": round(card.delta_acc_pair, 3),
-            "delta_FPR (ruler)": round(card.delta_fpr_ruler, 3),
+            "With Synthetic Ruler Acc": round(card.synthetic_ruler_acc, 3),
+            "Acc Drop on Ruler": round(card.delta_acc_pair, 3),
+            "False Alarm Jump (Ruler)": round(card.delta_fpr_ruler, 3),
             "Real Ruler TPR Gap": round(card.real_ruler_tpr_gap, 3),
             "Real Ruler FPR Gap": round(card.real_ruler_fpr_gap, 3),
-            "OOD Ink Probe Drop": round(card.ood_distractor_acc_drop, 3),
+            "Unseen Ink-Circle Drop": round(card.ood_distractor_acc_drop, 3),
             "CF Flip Rate": round(card.cf_flip_rate, 3),
-            "CF L1": round(card.cf_l1, 3),
-            "CF LPIPS": round(card.cf_lpips, 3),
+            "CF Edit Size (L1)": round(card.cf_l1, 3),
+            "CF Perceptual (LPIPS)": round(card.cf_lpips, 3),
         }
         for mid, card in scorecard.track_b_metrics.items()
     ]
@@ -97,33 +125,71 @@ def render_dermoscopic_shortcuts_tab(
         st.info("No Track B gallery images exported.")
         return
 
+    st.divider()
+    st.markdown("### Precomputed Counterfactual Audit (What Happens If We Erase the Ruler?)")
     sample_ids = isic_gallery["sample_id"].astype(str).tolist()
-    chosen_id = st.selectbox("ISIC Audit Case", options=sample_ids, key="track_b_sample")
+    labels_by_id = {
+        str(r["sample_id"]): (
+            f"{r['sample_id']} — {r['diagnostic_raw']} | "
+            f"{'Cancer' if r['y_true'] == 1 else 'Benign'} | "
+            f"{'Has Real Ruler' if r['has_ruler_shortcut'] else 'No Ruler'}"
+        )
+        for _, r in isic_gallery.iterrows()
+    }
+    chosen_id = st.selectbox(
+        "Select Dermoscopic Case",
+        options=sample_ids,
+        format_func=lambda sid: labels_by_id.get(sid, sid),
+        key="track_b_sample",
+    )
     sample_row = isic_gallery.loc[isic_gallery["sample_id"] == chosen_id].iloc[0]
 
-    st.write(
-        f"Diagnosis: `{sample_row['diagnostic_raw']}` | "
-        f"Has Real Ruler: `{sample_row['has_ruler_shortcut']}` | "
-        f"y_true: `{sample_row['y_true']}` | "
-        f"Baseline P(Mal): `{float(sample_row['baseline_prob']):.3f}` | "
-        f"Debiased P(Mal): `{float(sample_row['variant_prob']):.3f}`"
-    )
+    base_p = float(sample_row["baseline_prob"])
+    deb_p = float(sample_row["variant_prob"])
+    gt_txt = "Cancer" if sample_row["y_true"] == 1 else "Benign"
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Diagnosis & Label", f"{sample_row['diagnostic_raw']} ({gt_txt})")
+    m2.metric("Real Ruler Present?", "Yes" if sample_row["has_ruler_shortcut"] else "No")
+    m3.metric("Standard Baseline Score", f"{base_p:.1%}")
+    m4.metric("Debiased Model Score", f"{deb_p:.1%}", delta=f"{(deb_p - base_p):+.1%}")
 
     c1, c2, c3, c4 = st.columns(4)
-    for ui_col, title, rel_col in [
-        (c1, "ISIC Input", "image_relpath"),
-        (c2, "Baseline Grad-CAM", "baseline_gradcam_relpath"),
-        (c3, "Counterfactual Edit", "fastdime_cf_relpath"),
-        (c4, "Difference Map", "fastdime_diff_relpath"),
-    ]:
+    cf_panels = [
+        (c1, "1. Original Scan", "Unmodified 224x224 dermoscopy", "image_relpath"),
+        (
+            c2,
+            "2. Baseline Grad-CAM",
+            "Notice attention on corners/rulers vs lesion",
+            "baseline_gradcam_relpath",
+        ),
+        (
+            c3,
+            "3. Ruler Removed (CF)",
+            "Minimally edited counterfactual image",
+            "fastdime_cf_relpath",
+        ),
+        (
+            c4,
+            "4. Difference Map",
+            "Bright pixels show exactly what changed",
+            "fastdime_diff_relpath",
+        ),
+    ]
+    for ui_col, title, caption, rel_col in cf_panels:
         rel = sample_row.get(rel_col)
         with ui_col:
+            st.markdown(f"**{title}**")
             if rel and (artifacts_dir / str(rel)).is_file():
-                st.image(str(artifacts_dir / str(rel)), caption=title, use_container_width=True)
+                st.image(str(artifacts_dir / str(rel)), caption=caption, use_container_width=True)
             else:
-                st.caption(f"N/A ({title})")
+                st.caption(f"Not available for this sample ({title})")
 
-    st.markdown("#### Interactive Discrete Synthetic Ruler Probe (Live Single-Model CPU)")
+    st.divider()
+    st.markdown("### Live Stress Test: Add a Synthetic Ruler & Watch Model Attention Shift")
+    st.caption(
+        "Toggle a simulated millimeter ruler onto the lesion above and pick either classifier to "
+        "test live on CPU whether its malignancy score jumps when a non-medical ruler appears."
+    )
     derm_models = [
         mid for mid, entry in bundle.models.items() if entry.modality == Modality.DERMOSCOPIC
     ]
@@ -133,14 +199,38 @@ def render_dermoscopic_shortcuts_tab(
 
     p1, p2, p3, p4 = st.columns(4)
     with p1:
-        active_model = st.selectbox("Active ISIC Model", options=derm_models, key="track_b_model")
+        active_model = st.selectbox(
+            "Model Under Test",
+            options=derm_models,
+            format_func=lambda m: MODEL_LABELS.get(m, m),
+            key="track_b_model",
+        )
     with p2:
-        apply_ruler = st.checkbox("Apply Synthetic Ruler", value=False, key="track_b_apply_ruler")
+        apply_ruler = st.checkbox(
+            "Add Synthetic Ruler Overlay", value=False, key="track_b_apply_ruler"
+        )
     with p3:
-        ruler_pos = st.selectbox("Corner", options=list(ALLOWED_POSITIONS), key="track_b_pos")
+        ruler_pos = st.selectbox(
+            "Ruler Corner",
+            options=list(ALLOWED_POSITIONS),
+            format_func=lambda p: POS_LABELS.get(p, p),
+            key="track_b_pos",
+        )
     with p4:
-        ruler_scale = st.select_slider("Scale", options=list(ALLOWED_SCALES), key="track_b_scale")
+        ruler_scale = st.select_slider(
+            "Ruler Length (% width)",
+            options=list(ALLOWED_SCALES),
+            key="track_b_scale",
+        )
 
+    clean_prob, _, _ = run_cached_ruler_inference(
+        artifacts_dir_str=str(artifacts_dir),
+        image_relpath=str(sample_row["image_relpath"]),
+        model_id=active_model,
+        apply_ruler=False,
+        position=ruler_pos,
+        scale=float(ruler_scale),
+    )
     prob_mal, perturbed_rgb, overlay_u8 = run_cached_ruler_inference(
         artifacts_dir_str=str(artifacts_dir),
         image_relpath=str(sample_row["image_relpath"]),
@@ -149,9 +239,25 @@ def render_dermoscopic_shortcuts_tab(
         position=ruler_pos,
         scale=float(ruler_scale),
     )
-    st.metric(f"{active_model} P(Malignant)", f"{prob_mal:.4f}")
+    model_name = MODEL_LABELS.get(active_model, active_model)
+    st.metric(
+        f"{model_name} — Cancer Risk Score — P(Malignant)",
+        f"{prob_mal:.1%}",
+        delta=f"{(prob_mal - clean_prob):+.1%} vs clean scan" if apply_ruler else None,
+        help="Compares the score with the synthetic ruler enabled against the clean baseline scan.",
+    )
     out_c1, out_c2 = st.columns(2)
     with out_c1:
-        st.image(perturbed_rgb, caption="Evaluated Input", use_container_width=True)
+        st.markdown("**Evaluated Dermoscopic Input**")
+        st.image(
+            perturbed_rgb,
+            caption="With synthetic ruler overlay" if apply_ruler else "Clean scan (no overlay)",
+            use_container_width=True,
+        )
     with out_c2:
-        st.image(overlay_u8, caption="Live Single-Model Grad-CAM", use_container_width=True)
+        st.markdown("**Live Single-Model Grad-CAM Attention**")
+        st.image(
+            overlay_u8,
+            caption="Check whether warm highlights move onto the ruler bar",
+            use_container_width=True,
+        )

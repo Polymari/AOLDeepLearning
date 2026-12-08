@@ -1,12 +1,21 @@
 """Standalone single-process Streamlit auditing workbench entry point."""
 
-import streamlit as st
-import torch
-from pydantic import ValidationError
+import sys
+from pathlib import Path
 
-from app.artifact_loader import get_artifacts_dir, load_bundle_metadata
-from app.components.tab_clinical_fairness import render_clinical_fairness_tab
-from app.components.tab_dermoscopic_shortcuts import render_dermoscopic_shortcuts_tab
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+import streamlit as st  # noqa: E402
+import torch  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
+
+from app.artifact_loader import get_artifacts_dir, load_bundle_metadata  # noqa: E402
+from app.components.tab_clinical_fairness import render_clinical_fairness_tab  # noqa: E402
+from app.components.tab_dermoscopic_shortcuts import (  # noqa: E402
+    render_dermoscopic_shortcuts_tab,
+)
 
 torch.set_num_threads(2)
 
@@ -18,10 +27,31 @@ def main() -> None:
         layout="wide",
     )
     st.title("Dermatology AI Fairness & Counterfactual Auditing Workbench")
-    st.warning(
-        "Non-Clinical Research Tool Only: Intended strictly for academic fairness and shortcut "
-        "auditing. Prohibited from clinical diagnosis, medical screening, or patient triage."
+    st.caption(
+        "An academic auditing tool that checks (1) whether skin-lesion classifiers miss more "
+        "cancers on darker skin tones, and (2) whether microscope classifiers cheat by reading "
+        "surgical rulers instead of the lesion itself."
     )
+    st.warning(
+        "**Non-Clinical Research Tool Only:** Strictly for academic fairness and explainability "
+        "auditing. Not intended or validated for clinical diagnosis, screening, or patient care."
+    )
+
+    with st.expander("How to read this workbench (Quick Guide)", expanded=False):
+        st.markdown(
+            """
+* **Why two separate tabs?** Clinical smartphone/atlas photos (**Track A**) and zoomed-in
+  dermatoscope microscope scans (**Track B**) look completely different, so each domain stays
+  isolated in its own tab with its own models.
+* **Cancer Detection Rate (`TPR` / Sensitivity):** Share of true malignant lesions correctly
+  flagged. Missing cancers here is more dangerous than a false alarm.
+* **False Alarm Rate (`FPR`):** Share of benign (harmless) lesions mistakenly flagged.
+* **Detection Gap (`EOD`) & Equalized Odds Gap:** How unequal the model is between the
+  best-served and worst-served skin-tone groups. **Closer to `0.000` is fairer.**
+* **Grad-CAM Heatmap:** Red and yellow highlights show which image pixels most influenced the
+  model's malignancy score.
+            """
+        )
 
     artifacts_dir = get_artifacts_dir()
     try:
@@ -35,8 +65,8 @@ def main() -> None:
 
     tab1, tab2 = st.tabs(
         [
-            "Clinical Skin-Tone Fairness — Track A",
-            "Dermoscopic Shortcut Audit — Track B",
+            "Tab 1: Skin-Tone Fairness (Clinical Photos)",
+            "Tab 2: Ruler Shortcut Audit (Dermoscopy)",
         ]
     )
     with tab1:

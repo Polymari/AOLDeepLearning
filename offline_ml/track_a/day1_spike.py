@@ -80,15 +80,28 @@ def _check_dermdiff_feasibility(cfg: dict[str, Any], skip_bench: bool = False) -
         import torch
 
         if not torch.cuda.is_available():
+            print("[Day-1][GPU] CUDA unavailable;DermDiff -> reweight_only.", flush=True)
             return {
                 "dermdiff_feasible": False,
                 "reason": "CUDA GPU unavailable; falling back to reweight_only.",
                 "recommended_augment_mode": "reweight_only",
             }
-        vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+        props = torch.cuda.get_device_properties(0)
+        vram_gb = props.total_memory / (1024**3)
+        free_b, total_b = torch.cuda.mem_get_info(0)
+        print(
+            f"[Day-1][GPU] Device={props.name} | VRAM total={vram_gb:.2f} GB "
+            f"| free={free_b / (1024**3):.2f} GB",
+            flush=True,
+        )
         if vram_gb < 23.0:
+            print(
+                f"[Day-1][DermDiff] VRAM {vram_gb:.1f} GB < 24 GB -> reweight_only fallback.",
+                flush=True,
+            )
             return {
                 "dermdiff_feasible": False,
+                "gpu_name": props.name,
                 "vram_gb": round(vram_gb, 2),
                 "reason": f"GPU VRAM {vram_gb:.1f} GB < 24 GB requirement for SD v1-4 512px.",
                 "recommended_augment_mode": "reweight_only",
@@ -112,8 +125,10 @@ def _check_dermdiff_feasibility(cfg: dict[str, Any], skip_bench: bool = False) -
             "recommended_augment_mode": "reweight_only",
         }
 
+    print("[Day-1][DermDiff] SD v1-4 + >=24GB VRAM gate PASSED.", flush=True)
     return {
         "dermdiff_feasible": True,
+        "gpu_name": props.name,
         "vram_gb": round(vram_gb, 2),
         "recommended_augment_mode": cfg.get("augment_mode", "dermdiff"),
     }
@@ -137,6 +152,7 @@ def run_day1_spike(
         "backup_mirror_attempted": False,
         "needs_60_20_20_reallocation": False,
     }
+    print("[Day-1] Checking CleanPatrick + Fitzpatrick17k decode yield...", flush=True)
     try:
         cp_df = load_cleanpatrick_dataframe(
             cfg["raw_fitzpatrick_dir"],
@@ -147,6 +163,7 @@ def run_day1_spike(
         decode_rate = (decoded / total_rows) if total_rows > 0 else 0.0
 
         if decode_rate < 0.50 and backup_mirror_fetcher is not None:
+            print("[Day-1] Decode rate < 50%; attempting fitzpatrick_backup_mirror...", flush=True)
             track_a_report["backup_mirror_attempted"] = True
             backup_mirror_fetcher(cfg)
             cp_df = load_cleanpatrick_dataframe(
@@ -161,6 +178,11 @@ def run_day1_spike(
         fst_v_vi_pos = int(fst_counts.get("V-VI", {}).get("sum", 0))
         track_a_enabled = (decode_rate >= 0.50) and (fst_v_vi_pos >= 15)
         expected_val_v_vi_15pct = int(round(0.15 * fst_v_vi_pos))
+        print(
+            f"[Day-1][CleanPatrick] decoded={decoded}/{total_rows} ({decode_rate:.1%}) "
+            f"| FST V-VI n_pos={fst_v_vi_pos} | track_a_enabled={track_a_enabled}",
+            flush=True,
+        )
 
         track_a_report.update(
             {

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -53,15 +54,34 @@ def _sha256_file(path: Path) -> str:
 
 
 def _compute_reweight_weights(df: pd.DataFrame, cap: float = 5.0) -> pd.Series:
-    """Compute bounded inverse-frequency sample weights per `(y_true, fst_stratum)`."""
+    """Compute mean-normalized inverse-frequency sample weights per `(y_true, fst_stratum)`."""
     keys = df["y_true"].astype(str) + "_" + df["fst_stratum"].astype(str)
     counts = keys.value_counts()
     mean_count = float(counts.mean()) if len(counts) > 0 else 1.0
-    raw = keys.map(lambda k: mean_count / float(counts[k]))
-    return raw.clip(lower=0.5, upper=cap).astype(float)
+    raw = keys.map(lambda k: (mean_count / float(counts[k])) ** 0.75)
+    clipped = raw.clip(lower=0.5, upper=cap).astype(float)
+    mean_w = float(clipped.mean())
+    return (clipped / mean_w) if mean_w > 0 else clipped
+
+
+def _format_gpu_stats(device: torch.device) -> str:
+    """Return compact GPU device, memory allocated, and peak VRAM stats string."""
+    if device.type != "cuda":
+        return "device=cpu"
+    alloc_mb = torch.cuda.memory_allocated(device) / (1024**2)
+    peak_mb = torch.cuda.max_memory_allocated(device) / (1024**2)
+    free_b, total_b = torch.cuda.mem_get_info(device)
+    used_gb = (total_b - free_b) / (1024**3)
+    total_gb = total_b / (1024**3)
+    return (
+        f"gpu={torch.cuda.get_device_name(device)} | "
+        f"vram_alloc={alloc_mb:.0f}MB (peak={peak_mb:.0f}MB, free={total_gb - used_gb:.1f}/"
+        f"{total_gb:.1f}GB)"
+    )
 
 
 def _train_single_model(
+    model_label: str,
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
     backbone: str,
@@ -79,40 +99,65 @@ def _train_single_model(
     torch.manual_seed(seed)
     np.random.seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    use_cuda = device.type == "cuda"
+    workers = 2 if (use_cuda and len(train_df) >= 64) else 0
+
+    print(
+        f"[{model_label}] Starting training: n_train={len(train_df)}, n_val={len(val_df)}, "
+        f"epochs={epochs}, batch_size={batch_size}, workers={workers}, "
+        f"{_format_gpu_stats(device)}",
+        flush=True,
+    )
 
     train_loader = DataLoader(
         _ImageTableDataset(train_df, get_train_transform(image_size, Modality.CLINICAL_PHOTO)),
         batch_size=batch_size,
         shuffle=True,
-        num_workers=0,
+        num_workers=workers,
+        pin_memory=use_cuda,
     )
     val_loader = DataLoader(
         _ImageTableDataset(val_df, get_eval_transform(image_size, crop_mode="center_crop")),
         batch_size=batch_size,
         shuffle=False,
-        num_workers=0,
+        num_workers=workers,
+        pin_memory=use_cuda,
     )
 
     model = timm.create_model(backbone, pretrained=pretrained, num_classes=num_classes).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
     criterion = nn.CrossEntropyLoss(reduction="none")
+    scaler = torch.amp.GradScaler("cuda", enabled=use_cuda)
 
     best_score = -float("inf")
     best_state: dict[str, torch.Tensor] | None = None
+    total_epochs = max(1, epochs)
 
-    for _epoch in range(max(1, epochs)):
+    for epoch_idx in range(1, total_epochs + 1):
+        ep_start = time.perf_counter()
+        if use_cuda:
+            torch.cuda.reset_peak_memory_stats(device)
         model.train()
+        running_loss = 0.0
+        n_batches = 0
+
         for imgs, labels, weights in train_loader:
-            imgs = imgs.to(device)
-            labels = torch.as_tensor(labels, dtype=torch.long, device=device)
+            imgs = imgs.to(device, non_blocking=use_cuda)
+            labels_t = torch.as_tensor(labels, dtype=torch.long, device=device)
             weights_t = torch.as_tensor(weights, dtype=torch.float32, device=device)
             optimizer.zero_grad()
-            logits = model(imgs)
-            losses = criterion(logits, labels)
-            loss = torch.mean(losses * weights_t)
-            loss.backward()
-            optimizer.step()
+            with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_cuda):
+                logits = model(imgs)
+                losses = criterion(logits, labels_t)
+                loss = torch.mean(losses * weights_t)
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            running_loss += float(loss.item())
+            n_batches += 1
+
+        cur_lr = float(optimizer.param_groups[0]["lr"])
         scheduler.step()
 
         model.eval()
@@ -121,12 +166,13 @@ def _train_single_model(
         val_losses: list[float] = []
         with torch.no_grad():
             for imgs, labels, _ in val_loader:
-                imgs = imgs.to(device)
+                imgs = imgs.to(device, non_blocking=use_cuda)
                 labels_t = torch.as_tensor(labels, dtype=torch.long, device=device)
-                logits = model(imgs)
-                batch_loss = nn.functional.cross_entropy(logits, labels_t).item()
+                with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_cuda):
+                    logits = model(imgs)
+                    batch_loss = nn.functional.cross_entropy(logits, labels_t).item()
                 val_losses.append(batch_loss)
-                probs = torch.softmax(logits, dim=-1)[:, 1].cpu().tolist()
+                probs = torch.softmax(logits.float(), dim=-1)[:, 1].cpu().tolist()
                 val_probs.extend(probs)
                 val_targets.extend([int(y) for y in labels])
 
@@ -135,13 +181,25 @@ def _train_single_model(
         else:
             score = -float(np.mean(val_losses)) if val_losses else 0.0
 
+        marker = ""
         if score >= best_score:
             best_score = score
             best_state = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items()}
+            marker = " [NEW BEST]"
+
+        avg_loss = running_loss / max(1, n_batches)
+        ep_sec = time.perf_counter() - ep_start
+        print(
+            f"  [{model_label}] Epoch {epoch_idx:02d}/{total_epochs:02d} | "
+            f"train_loss={avg_loss:.4f} | val_score={score:.4f} | lr={cur_lr:.2e} | "
+            f"{_format_gpu_stats(device)} | {ep_sec:.1f}s{marker}",
+            flush=True,
+        )
 
     save_path.parent.mkdir(parents=True, exist_ok=True)
     assert best_state is not None
     save_file(best_state, str(save_path))
+    print(f"[{model_label}] Saved best checkpoint -> {save_path}", flush=True)
     return {
         "checkpoint_path": str(save_path),
         "sha256": _sha256_file(save_path),
@@ -246,11 +304,13 @@ def train_track_a_models(
     }
 
     base_info = _train_single_model(
+        model_label="track_a_baseline",
         train_df=train_base,
         save_path=ckpt_dir / "track_a_baseline.safetensors",
         **common_kwargs,
     )
     aug_info = _train_single_model(
+        model_label=f"track_a_augmented ({eff_mode})",
         train_df=train_aug,
         save_path=ckpt_dir / "track_a_augmented.safetensors",
         **common_kwargs,

@@ -103,6 +103,7 @@ def download_pad_ufes_20(raw_dir: Path) -> dict[str, Any]:
     records: list[dict[str, Any]] = []
     written = 0
     skipped = 0
+    total_pad = len(ds)
     for row in ds:
         img_id = str(row["image_id"])
         img_name = img_id if img_id.lower().endswith((".png", ".jpg", ".jpeg")) else f"{img_id}.png"
@@ -110,10 +111,18 @@ def download_pad_ufes_20(raw_dir: Path) -> dict[str, Any]:
         if not out_img.is_file():
             pil_img = row.get("image")
             if pil_img is not None:
-                pil_img.convert("RGB").save(out_img, format="PNG")
+                pil_img.convert("RGB").save(out_img, format="PNG", compress_level=1)
                 written += 1
         else:
             skipped += 1
+
+        processed = written + skipped
+        if processed % 250 == 0 or processed == total_pad:
+            print(
+                f"  [PAD-UFES-20] Progress: {processed}/{total_pad} "
+                f"(written={written}, cached={skipped})",
+                flush=True,
+            )
 
         meta_row = {k: v for k, v in row.items() if k != "image"}
         meta_row["img_id"] = img_name

@@ -293,6 +293,7 @@ def calibrate_and_evaluate_track_a(
     pad_ack = pad_all_raw.loc[pad_all_raw["y_true"].isna()].reset_index(drop=True)
 
     # 1. val_calib predictions (100% exported to val_calib_predictions.parquet)
+    print(f"[Calibrate] Scoring val_calib (n={len(cp_val)}) on {device}...", flush=True)
     val_paths = cp_val["image_relpath"].tolist()
     val_base_p = _predict_probs(base_model, val_paths, img_size, batch_size, device)
     val_aug_p = _predict_probs(aug_model, val_paths, img_size, batch_size, device)
@@ -313,6 +314,7 @@ def calibrate_and_evaluate_track_a(
     val_calib_df.to_parquet(out_dir / "val_calib_predictions.parquet", index=False)
 
     # 2. Fit joint 3-stratum thresholds on 100% of val_calib
+    print("[Calibrate] Searching joint val_calib FST thresholds...", flush=True)
     profiles: dict[str, ThresholdProfile] = {
         "track_a_baseline": search_thresholds_joint(
             cp_val["y_true"].astype(int).to_numpy(),
@@ -329,6 +331,11 @@ def calibrate_and_evaluate_track_a(
     }
 
     # 3. Evaluate CleanPatrick test & external PAD-UFES-20
+    print(
+        f"[Calibrate] Evaluating CleanPatrick test (n={len(cp_test)}) & "
+        f"PAD-UFES-20 primary (n={len(pad_primary)}) with n_boot={n_boot}...",
+        flush=True,
+    )
     test_paths = cp_test["image_relpath"].tolist()
     pad_paths = pad_primary["image_relpath"].tolist()
     test_base_p = _predict_probs(base_model, test_paths, img_size, batch_size, device)
@@ -443,7 +450,9 @@ def calibrate_and_evaluate_track_a(
     norm_tensor = get_tensor_norm_transform()
 
     gallery_rows: list[dict[str, Any]] = []
-    for _, row in gallery_pool.iterrows():
+    total_gal = len(gallery_pool)
+    print(f"[Calibrate] Rendering {total_gal} showcase Grad-CAM overlays...", flush=True)
+    for gal_idx, (_, row) in enumerate(gallery_pool.iterrows(), start=1):
         sid = str(row["sample_id"])
         img_rel = f"cache/images/track_a/{sid}.png"
         base_cam_rel = f"cache/gradcam/track_a/{sid}_base.png"
@@ -462,6 +471,8 @@ def calibrate_and_evaluate_track_a(
         cam_var = compute_gradcam(aug_model, tensor, target_class=1)
         _save_overlay_png(rgb_arr, cam_base, out_dir / base_cam_rel)
         _save_overlay_png(rgb_arr, cam_var, out_dir / var_cam_rel)
+        if gal_idx % 50 == 0 or gal_idx == total_gal:
+            print(f"  [Calibrate] Showcase PNGs: {gal_idx}/{total_gal}", flush=True)
 
         gallery_rows.append(
             AuditSampleRecord(
